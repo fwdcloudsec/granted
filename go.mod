@@ -19,6 +19,7 @@ require (
 	charm.land/huh/v2 v2.0.3
 	charm.land/lipgloss/v2 v2.0.1
 	github.com/alessio/shellescape v1.4.2
+	github.com/aws/aws-sdk-go-v2/service/signin v1.12.4
 	github.com/common-fate/clio v1.2.3
 	github.com/common-fate/grab v1.3.0
 	github.com/fatih/color v1.16.0
@@ -38,7 +39,6 @@ require (
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.11 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.24 // indirect
-	github.com/aws/aws-sdk-go-v2/service/signin v1.12.4 // indirect
 	github.com/benbjohnson/clock v1.3.5 // indirect
 	github.com/catppuccin/go v0.2.0 // indirect
 	github.com/charmbracelet/colorprofile v0.4.2 // indirect
