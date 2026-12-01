@@ -1,11 +1,28 @@
 package launcher
 
 import (
+	"net/url"
 	"runtime"
 	"strings"
 
 	"github.com/fwdcloudsec/granted/pkg/browser"
 )
+
+// SupportsContainers reports whether the browser key is a Firefox-based browser
+// that works with the Granted Containers extension.
+func SupportsContainers(key string) bool {
+	switch key {
+	case browser.FirefoxKey, browser.WaterfoxKey, browser.FirefoxDevEditionKey, browser.FirefoxNightlyKey, browser.ZenKey:
+		return true
+	}
+	return false
+}
+
+// ContainerURL wraps target in the ext+granted-containers: format, so that the
+// Granted Containers extension opens it in the container called name.
+func ContainerURL(name, target string) string {
+	return "ext+granted-containers:name=" + url.QueryEscape(name) + "&url=" + url.QueryEscape(target)
+}
 
 // goos is runtime.GOOS, overridable in tests.
 var goos = runtime.GOOS
