@@ -112,6 +112,29 @@ func (p *Profiles) HasProfile(profile string) bool {
 	return ok
 }
 
+// SSOBrowserProfile returns the browser profile for this profile's IAM Identity Center
+// login, from the 'granted_sso_browser_profile' key on the profile or, failing that,
+// on its sso-session. Giving each sso-session its own browser profile keeps the
+// logins apart when the sessions sign in as different users of the same start URL.
+func (p *Profile) SSOBrowserProfile() string {
+	if v := p.CustomGrantedProperty("sso_browser_profile"); v != "" {
+		return v
+	}
+	if p.AWSConfig.SSOSessionName == "" || p.File == "" {
+		return ""
+	}
+	f, err := FileLoader{FilePath: p.File}.Load()
+	if err != nil {
+		clio.Debugf("reading sso-session %s from %s: %s", p.AWSConfig.SSOSessionName, p.File, err)
+		return ""
+	}
+	section, err := f.GetSection("sso-session " + p.AWSConfig.SSOSessionName)
+	if err != nil {
+		return ""
+	}
+	return section.Key("granted_sso_browser_profile").String()
+}
+
 // if the profile has a "granted_${name}" key, the value is returned. else an empty string
 func (p *Profile) CustomGrantedProperty(name string) string {
 	// rawConfig can be nil when all the required parameters are passed as arguments
