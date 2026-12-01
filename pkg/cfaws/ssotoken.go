@@ -130,22 +130,24 @@ func SsoCredsAreInConfigCache() bool {
 	return true
 }
 
-func ReadPlaintextSsoCreds(startUrl string) (SSOPlainTextOut, error) {
-
-	/**
-
-	The path will like this so we'll want to open the folder then scan over json files.
-
-	~/.aws/sso/cache
-	+└── a092ca4eExample27b5add8ec31d9b.json
-	+└── a092ca4eExample27b5add8ec31d9b.json
-
-	*/
-
+// ReadPlaintextSsoCreds finds a token that the AWS CLI cached in ~/.aws/sso/cache.
+//
+// The AWS CLI names each cache file after the SHA-1 of the sso-session name, or of
+// the start URL for a profile without an sso-session. When ssoSessionName is set,
+// only that session's file is read. Several sessions can share one start URL, for
+// example two users of the same IAM Identity Center instance, and matching on the
+// start URL alone would hand one session the other's token.
+func ReadPlaintextSsoCreds(startUrl, ssoSessionName string) (SSOPlainTextOut, error) {
 	path, err := GetDefaultCacheLocation()
 	if err != nil {
 		return SSOPlainTextOut{}, err
 	}
+
+	if ssoSessionName != "" {
+		return readSessionCacheFile(path, startUrl, ssoSessionName)
+	}
+
+	// Without an sso-session, scan the cache for a file with a matching start URL.
 	// now open the folder
 	f, err := os.Open(path)
 	if err != nil {
@@ -192,9 +194,30 @@ func ReadPlaintextSsoCreds(startUrl string) (SSOPlainTextOut, error) {
 	return SSOPlainTextOut{}, fmt.Errorf("no valid sso token found")
 }
 
-func GetValidSSOTokenFromPlaintextCache(startUrl string) *securestorage.SSOToken {
+func readSessionCacheFile(dir, startUrl, ssoSessionName string) (SSOPlainTextOut, error) {
+	name, err := getCacheFileName(ssoSessionName)
+	if err != nil {
+		return SSOPlainTextOut{}, err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		return SSOPlainTextOut{}, err
+	}
+	var sso SSOPlainTextOut
+	if err := json.Unmarshal(data, &sso); err != nil {
+		return SSOPlainTextOut{}, err
+	}
+	if sso.StartUrl != startUrl {
+		return SSOPlainTextOut{}, fmt.Errorf("cached token for sso-session %q is for %s, not %s", ssoSessionName, sso.StartUrl, startUrl)
+	}
+	return sso, nil
+}
+
+// GetValidSSOTokenFromPlaintextCache returns an unexpired token from ~/.aws/sso/cache,
+// or nil. Pass the profile's sso-session name, or "" for a profile without one.
+func GetValidSSOTokenFromPlaintextCache(startUrl, ssoSessionName string) *securestorage.SSOToken {
 	if SsoCredsAreInConfigCache() {
-		creds, err := ReadPlaintextSsoCreds(startUrl)
+		creds, err := ReadPlaintextSsoCreds(startUrl, ssoSessionName)
 		if err != nil {
 			return nil
 		}
