@@ -3,8 +3,6 @@ package launcher
 import (
 	"runtime"
 	"strings"
-
-	"github.com/fwdcloudsec/granted/pkg/browser"
 )
 
 // goos is runtime.GOOS, overridable in tests.
@@ -33,9 +31,11 @@ func (l Firefox) UseForkProcess() bool { return macAppBundle(l.ExecutablePath) =
 // the URL in a new tab of the running instance, as --new-tab does.
 func firefoxLaunchCommand(executablePath, url string) []string {
 	if app := macAppBundle(executablePath); app != "" {
-		// -u makes 'open' treat the argument as a URL even though the
-		// ext+granted-containers: scheme is not registered with the system.
-		return []string{browser.OpenCommand(), "-a", app, "-u", url}
+		// macAppBundle only returns a bundle on macOS, so this is always the
+		// macOS 'open' command. -u makes 'open' treat the argument as a URL
+		// even though the ext+granted-containers: scheme is not registered
+		// with the system.
+		return []string{"open", "-a", app, "-u", url}
 	}
 	return []string{executablePath, "--new-tab", url}
 }
