@@ -2,6 +2,7 @@ package cfaws
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -72,14 +73,19 @@ func ExportCredsToProfile(profileName string, creds aws.Credentials, applySuffix
 	return credentialsFile.SaveTo(credPath)
 }
 
-// ExportAccessTokenToCache will export access tokens to ~/.aws/sso/cache
-func ExportAccessTokenToCache(ctx context.Context, profile *Profile) error {
-	secureSSOTokenStorage := securestorage.NewSecureSSOTokenStorage()
-	// Find the access token for the SSOStartURL and SSOSessionName
-	tokenKey := profile.SSOStartURL() + profile.AWSConfig.SSOSessionName
-	cachedToken := secureSSOTokenStorage.GetValidSSOToken(ctx, tokenKey)
-	ssoPlainTextOut := CreatePlainTextSSO(profile.AWSConfig, cachedToken)
-	err := ssoPlainTextOut.DumpToCacheDirectory()
-
-	return err
+// ExportAccessTokenToCache exports the profile's SSO token to ~/.aws/sso/cache. It reports false
+// for profiles that do not sign in with SSO themselves, including roles chained through source_profile.
+func ExportAccessTokenToCache(ctx context.Context, profile *Profile) (bool, error) {
+	if len(profile.Parents) > 0 || profile.ProfileType != (&AwsSsoAssumer{}).Type() {
+		return false, nil
+	}
+	storage := securestorage.NewSecureSSOTokenStorage()
+	cachedToken := storage.GetValidSSOToken(ctx, profile.SSOStartURL()+profile.AWSConfig.SSOSessionName)
+	if cachedToken == nil {
+		return false, fmt.Errorf("no valid SSO token to export for profile %q", profile.Name)
+	}
+	if err := CreatePlainTextSSO(profile.AWSConfig, cachedToken).DumpToCacheDirectory(); err != nil {
+		return false, err
+	}
+	return true, nil
 }

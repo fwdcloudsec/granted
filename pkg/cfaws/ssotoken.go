@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,16 +15,18 @@ import (
 )
 
 type SSOPlainTextOut struct {
-	AccessToken    string `json:"accessToken"`
-	ExpiresAt      string `json:"expiresAt"`
-	SSOSessionName string `json:"ssoSessionName"`
-	StartUrl       string `json:"startUrl"`
-	Region         string `json:"region"`
+	AccessToken           string `json:"accessToken"`
+	ExpiresAt             string `json:"expiresAt"`
+	SSOSessionName        string `json:"ssoSessionName"`
+	StartUrl              string `json:"startUrl"`
+	Region                string `json:"region"`
+	RefreshToken          string `json:"refreshToken,omitempty"`
+	ClientID              string `json:"clientId,omitempty"`
+	ClientSecret          string `json:"clientSecret,omitempty"`
+	RegistrationExpiresAt string `json:"registrationExpiresAt,omitempty"`
 }
 
-// CreatePlainTextSSO is currently unused. In a future version of the Granted CLI,
-// we'll allow users to export a plaintext token from their keychain for compatibility
-// purposes with other AWS tools.
+// CreatePlainTextSSO preserves the token fields AWS tools need for automatic refresh.
 func CreatePlainTextSSO(awsConfig config.SharedConfig, token *securestorage.SSOToken) *SSOPlainTextOut {
 	ssoRegion := awsConfig.SSORegion
 	if ssoRegion == "" && awsConfig.SSOSession != nil {
@@ -37,13 +38,36 @@ func CreatePlainTextSSO(awsConfig config.SharedConfig, token *securestorage.SSOT
 		ssoStartURL = awsConfig.SSOSession.SSOStartURL
 	}
 
-	return &SSOPlainTextOut{
+	out := &SSOPlainTextOut{
 		AccessToken:    token.AccessToken,
-		ExpiresAt:      token.Expiry.Format(time.RFC3339),
+		ExpiresAt:      token.Expiry.UTC().Format(time.RFC3339),
 		Region:         ssoRegion,
 		SSOSessionName: awsConfig.SSOSessionName,
 		StartUrl:       ssoStartURL,
 	}
+	// AWS tools attempt a refresh whenever refreshToken is present, so only write a complete, current registration.
+	if canRefresh(token) {
+		out.RefreshToken, out.ClientID, out.ClientSecret = *token.RefreshToken, token.ClientID, token.ClientSecret
+		out.RegistrationExpiresAt = token.RegistrationExpiresAt.UTC().Format(time.RFC3339)
+	}
+	return out
+}
+
+// canRefresh reports whether the token carries everything botocore, the Go SDK and Granted need to renew it.
+func canRefresh(token *securestorage.SSOToken) bool {
+	return token.RefreshToken != nil && *token.RefreshToken != "" && token.ClientID != "" && token.ClientSecret != "" &&
+		token.Region != "" && token.RegistrationExpiresAt.After(time.Now())
+}
+
+// parseRegistrationExpiry accepts the offsets botocore writes or tolerates ("Z", "+00:00", "+0000"),
+// and returns the zero time for anything else so the access token stays usable.
+func parseRegistrationExpiry(value string) time.Time {
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05Z0700"} {
+		if t, err := time.Parse(layout, value); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
 }
 
 func (s *SSOPlainTextOut) DumpToCacheDirectory() error {
@@ -146,47 +170,27 @@ func ReadPlaintextSsoCreds(startUrl string) (SSOPlainTextOut, error) {
 	if err != nil {
 		return SSOPlainTextOut{}, err
 	}
-	// now open the folder
-	f, err := os.Open(path)
+	files, err := os.ReadDir(path)
 	if err != nil {
 		return SSOPlainTextOut{}, err
 	}
-	// now read the folder
-	files, err := f.Readdir(-1)
-	if err != nil {
-		return SSOPlainTextOut{}, err
-	}
-	// close the folder
-	defer func() { _ = f.Close() }()
 	for _, file := range files {
-		// check if the file is a json file
-		if filepath.Ext(file.Name()) == ".json" {
-			// open the file
-			f, err := os.Open(filepath.Join(path, file.Name()))
-			if err != nil {
-				return SSOPlainTextOut{}, err
-			}
-			// read the file
-			data, err := io.ReadAll(f)
-			if err != nil {
-				return SSOPlainTextOut{}, err
-			}
-
-			// if file doesn't start with botocore
-			if !strings.HasPrefix(file.Name(), "botocore") {
-				// close the file
-				defer func() { _ = f.Close() }()
-				// unmarshal the json
-				var sso SSOPlainTextOut
-				err = json.Unmarshal(data, &sso)
-				if err != nil {
-					return SSOPlainTextOut{}, err
-				}
-				// check if the startUrl matches
-				if sso.StartUrl == startUrl {
-					return sso, nil
-				}
-			}
+		if filepath.Ext(file.Name()) != ".json" || strings.HasPrefix(file.Name(), "botocore") {
+			continue
+		}
+		// Other tools share this cache, so one file Granted cannot read or parse must not hide the rest.
+		data, err := os.ReadFile(filepath.Join(path, file.Name()))
+		if err != nil {
+			continue
+		}
+		var sso SSOPlainTextOut
+		if json.Unmarshal(data, &sso) != nil {
+			continue
+		}
+		// Skip expired or empty entries too, so they cannot hide a usable one for the same start URL.
+		expiresAt, err := time.Parse(time.RFC3339, sso.ExpiresAt)
+		if sso.StartUrl == startUrl && sso.AccessToken != "" && err == nil && expiresAt.After(time.Now()) {
+			return sso, nil
 		}
 	}
 	return SSOPlainTextOut{}, fmt.Errorf("no valid sso token found")
@@ -198,19 +202,21 @@ func GetValidSSOTokenFromPlaintextCache(startUrl string) *securestorage.SSOToken
 		if err != nil {
 			return nil
 		}
-		var ssoPlaintextOutput securestorage.SSOToken
-		ssoPlaintextOutput.AccessToken = creds.AccessToken
-
-		// from iso string to time.Time
-		ssoPlaintextOutput.Expiry, err = time.Parse(time.RFC3339, creds.ExpiresAt)
-		if err != nil {
-			return nil
+		ssoPlaintextOutput := securestorage.SSOToken{
+			AccessToken:           creds.AccessToken,
+			Region:                creds.Region,
+			RefreshToken:          &creds.RefreshToken,
+			ClientID:              creds.ClientID,
+			ClientSecret:          creds.ClientSecret,
+			RegistrationExpiresAt: parseRegistrationExpiry(creds.RegistrationExpiresAt),
 		}
-		// if it's expired return nil
-		if ssoPlaintextOutput.Expiry.Before(time.Now()) {
-			return nil
+		// Keep refresh metadata only when it is complete and current, so Granted never attempts a refresh that cannot work.
+		if !canRefresh(&ssoPlaintextOutput) {
+			ssoPlaintextOutput.RefreshToken, ssoPlaintextOutput.ClientID, ssoPlaintextOutput.ClientSecret = nil, "", ""
+			ssoPlaintextOutput.RegistrationExpiresAt = time.Time{}
 		}
-
+		// ReadPlaintextSsoCreds only returns entries whose expiry parses and is in the future.
+		ssoPlaintextOutput.Expiry, _ = time.Parse(time.RFC3339, creds.ExpiresAt)
 		return &ssoPlaintextOutput
 	}
 	return nil

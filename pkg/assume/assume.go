@@ -461,13 +461,13 @@ func AssumeCommand(c *cli.Context) error {
 		}
 
 		if assumeFlags.Bool("export-sso-token") || cfg.ExportSSOToken {
-			err := cfaws.ExportAccessTokenToCache(c.Context, profile)
-
+			exported, err := cfaws.ExportAccessTokenToCache(c.Context, profile)
 			if err != nil {
 				return err
 			}
-
-			clio.Success("Exported sso token to ~/.aws/sso/cache")
+			if exported {
+				clio.Success("Exported sso token to ~/.aws/sso/cache")
+			}
 		}
 
 		if execCfg != nil {
