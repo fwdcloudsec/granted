@@ -44,7 +44,7 @@ func (asa *AwsSsoAssumer) ProfileMatchesType(rawProfile *ini.Section, parsedProf
 	return parsedProfile.SSOAccountID != ""
 }
 
-func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, accessToken *string, secureSSOTokenStorage securestorage.SSOTokensSecureStorage, configOpts ConfigOpts) (aws.Credentials, error) {
+func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, accessToken *string, configOpts ConfigOpts) (aws.Credentials, error) {
 	rootProfile := c
 	requiresAssuming := false
 	if len(c.Parents) > 0 {
@@ -53,7 +53,6 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 		requiresAssuming = true
 	}
 
-	ssoTokenKey := rootProfile.SSOStartURL()
 	cfg.Region = rootProfile.SSORegion()
 	// create sso client
 	ssoClient := sso.NewFromConfig(*cfg)
@@ -62,11 +61,6 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 	if configOpts.ShouldRetryAssuming != nil && *configOpts.ShouldRetryAssuming {
 		roleCredentials, err := c.getRoleCredentialsWithRetry(ctx, ssoClient, accessToken, rootProfile)
 		if err != nil {
-			var unauthorised *ssotypes.UnauthorizedException
-			if errors.As(err, &unauthorised) {
-				// possible error with the access token we used, in this case we should clear our cached token and request a new one if the user tries again
-				secureSSOTokenStorage.ClearSSOToken(ssoTokenKey)
-			}
 			return aws.Credentials{}, err
 		}
 		res = roleCredentials
@@ -83,12 +77,6 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 					}
 				}
 
-			}
-
-			var unauthorised *ssotypes.UnauthorizedException
-			if errors.As(err, &unauthorised) {
-				// possible error with the access token we used, in this case we should clear our cached token and request a new one if the user tries again
-				secureSSOTokenStorage.ClearSSOToken(ssoTokenKey)
 			}
 			return aws.Credentials{}, err
 		}
@@ -157,9 +145,13 @@ func (c *Profile) SSOLogin(ctx context.Context, configOpts ConfigOpts) (aws.Cred
 		cachedToken = secureSSOTokenStorage.GetValidSSOToken(ctx, ssoTokenKey)
 		// check if profile has a valid plaintext sso access token
 		plainTextToken = GetValidSSOTokenFromPlaintextCache(rootProfile.SSOStartURL())
-		// store token to storage to avoid multiple logins
-		if plainTextToken != nil {
+		// Adopt a plaintext token, such as one the AWS CLI refreshed, when it can refresh and the stored one cannot,
+		// or when it is newer and equally refreshable.
+		if plainTextToken != nil && (cachedToken == nil ||
+			canRefresh(plainTextToken) && !canRefresh(cachedToken) ||
+			canRefresh(plainTextToken) == canRefresh(cachedToken) && plainTextToken.Expiry.After(cachedToken.Expiry)) {
 			secureSSOTokenStorage.StoreSSOToken(ssoTokenKey, *plainTextToken)
+			cachedToken = plainTextToken
 		}
 	}
 
@@ -225,7 +217,13 @@ func (c *Profile) SSOLogin(ctx context.Context, configOpts ConfigOpts) (aws.Cred
 
 	cfg := LoadSSOConfig(ctx, c.SSORegion(), c.Name)
 
-	return c.SSOLoginWithToken(ctx, &cfg, accessToken, secureSSOTokenStorage, configOpts)
+	creds, err := c.SSOLoginWithToken(ctx, &cfg, accessToken, configOpts)
+	var unauthorised *ssotypes.UnauthorizedException
+	if errors.As(err, &unauthorised) && !configOpts.DisableCache {
+		// AWS rejected the token this login chose, so clear it and let the next attempt fall back or sign in again.
+		secureSSOTokenStorage.ClearSSOToken(ssoTokenKey)
+	}
+	return creds, err
 }
 
 func (c *Profile) getRoleCredentialsWithRetry(ctx context.Context, ssoClient *sso.Client, accessToken *string, rootProfile *Profile) (*ssotypes.RoleCredentials, error) {
