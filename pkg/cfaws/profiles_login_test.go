@@ -38,6 +38,10 @@ source_profile = managed-login
 [profile managed-nocp]
 granted_login_session = ` + testLoginSession + `
 region = eu-west-1
+
+[profile managed-nocp-role]
+role_arn = ` + testLoginRoleARN + `
+source_profile = managed-nocp
 `
 )
 
@@ -88,6 +92,16 @@ func TestLoadProfiles_RoleChainedFromLoginSource(t *testing.T) {
 	region, err := child.Region(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, "us-east-1", region)
+}
+
+// A Granted-managed login source without credential_process has no credentials the
+// SDK recognises either, so the chained role must take the same fallback.
+func TestLoadProfiles_RoleChainedFromManagedLoginSourceWithoutCredentialProcess(t *testing.T) {
+	child := loadTestProfile(t, "managed-nocp-role")
+	require.Len(t, child.Parents, 1)
+	assert.Equal(t, "managed-nocp", child.Parents[0].Name)
+	assert.Equal(t, ProfileTypeAWSLogin, child.ProfileType)
+	assert.Equal(t, testLoginRoleARN, child.AWSConfig.RoleARN)
 }
 
 func TestSharedConfigFromRawSection(t *testing.T) {

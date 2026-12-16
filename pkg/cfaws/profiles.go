@@ -163,7 +163,7 @@ func (p *Profiles) sourceIsLoginProfile(name string) bool {
 	if !ok || src.RawConfig == nil {
 		return false
 	}
-	return src.RawConfig.HasKey("login_session")
+	return src.RawConfig.HasKey("login_session") || src.RawConfig.HasKey(GrantedLoginSessionKey)
 }
 
 // sharedConfigFromRawSection builds the subset of config.SharedConfig that Granted's
