@@ -3,8 +3,6 @@ package launcher
 import (
 	"runtime"
 	"strings"
-
-	"github.com/fwdcloudsec/granted/pkg/browser"
 )
 
 // goos is runtime.GOOS, overridable in tests.
@@ -35,7 +33,9 @@ func firefoxLaunchCommand(executablePath, url string) []string {
 	if app := macAppBundle(executablePath); app != "" {
 		// -u makes 'open' treat the argument as a URL even though the
 		// ext+granted-containers: scheme is not registered with the system.
-		return []string{browser.OpenCommand(), "-a", app, "-u", url}
+		// This branch is macOS-only, so it is always the macOS 'open', whose
+		// -a and -u flags xdg-open does not have.
+		return []string{"open", "-a", app, "-u", url}
 	}
 	return []string{executablePath, "--new-tab", url}
 }
