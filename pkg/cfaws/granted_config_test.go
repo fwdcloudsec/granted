@@ -2,6 +2,8 @@ package cfaws
 
 import (
 	"testing"
+
+	"gopkg.in/ini.v1"
 )
 
 func TestValidateCredentialProcess(t *testing.T) {
@@ -38,6 +40,32 @@ func TestValidateCredentialProcess(t *testing.T) {
 				if err.Error() != tt.wantErr {
 					t.Fatal(err)
 				}
+			}
+		})
+	}
+}
+
+func TestHasGrantedSSOKey(t *testing.T) {
+	tests := []struct {
+		name string
+		keys []string
+		want bool
+	}{
+		{name: "granted sso profile", keys: []string{"granted_sso_account_id", "granted_sso_role_name"}, want: true},
+		{name: "only start url", keys: []string{"granted_sso_start_url"}, want: true},
+		{name: "browser profile on a plain sso profile", keys: []string{"sso_account_id", "granted_sso_browser_profile"}, want: false},
+		{name: "registration scopes on a plain sso profile", keys: []string{"sso_account_id", "granted_sso_registration_scopes"}, want: false},
+		{name: "no granted keys", keys: []string{"region"}, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			section := ini.Empty().Section("profile test")
+			for _, k := range tt.keys {
+				section.Key(k).SetValue("x")
+			}
+			if got := hasGrantedSSOKey(section); got != tt.want {
+				t.Fatalf("hasGrantedSSOKey() = %v, want %v", got, tt.want)
 			}
 		})
 	}

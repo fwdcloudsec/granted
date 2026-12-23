@@ -64,7 +64,17 @@ func openWithCustomPath(browserPath, url, browserProfile string) error {
 	if err != nil {
 		return err
 	}
-	return launch(l, url, browserProfile)
+	return launch(l, loginURLForPath(browserPath, url, browserProfile), browserProfile)
+}
+
+// loginURLForPath returns the URL to hand to the browser at browserPath.
+// Firefox-based browsers isolate sessions in containers rather than profiles,
+// so with a browser profile set the login opens in a container of that name.
+func loginURLForPath(browserPath, url, browserProfile string) string {
+	if browserProfile != "" && launcher.SupportsContainers(browser.GetBrowserKey(browserPath)) {
+		return launcher.ContainerURL(browserProfile, url)
+	}
+	return url
 }
 
 func launcherForPath(browserPath, browserProfile string) (launcher.Launcher, error) {
