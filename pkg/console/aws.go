@@ -60,6 +60,7 @@ func (a AWS) URL(creds aws.Credentials) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("opening console failed with code %v", res.StatusCode)
 	}
@@ -79,24 +80,19 @@ func (a AWS) URL(creds aws.Credentials) (string, error) {
 		Path:   "/federation",
 	}
 
-	dest, err := makeDestinationURL(a.Service, a.Region, a.Destination)
-
-	if err != nil {
-		return "", err
-	}
 	q = u.Query()
 	q.Add("Action", "login")
 	q.Add("Issuer", "")
 	q.Add("SigninToken", token.SigninToken)
-	q.Add("Destination", dest)
+	q.Add("Destination", makeDestinationURL(a.Service, a.Region, a.Destination))
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }
 
-func makeDestinationURL(service string, region string, destination string) (string, error) {
+func makeDestinationURL(service string, region string, destination string) string {
 	// if destination is provided, use it
 	if destination != "" {
-		return destination, nil
+		return destination
 	}
 	partition := GetPartitionFromRegion(region)
 	prefix := partition.RegionalConsoleHostString(region)
@@ -115,5 +111,5 @@ func makeDestinationURL(service string, region string, destination string) (stri
 		dest = dest + "?region=" + region
 
 	}
-	return dest, nil
+	return dest
 }

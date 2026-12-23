@@ -8,9 +8,9 @@ import (
 
 const DefaultRegion = "us-east-1"
 
-// ExpandRegion takes a string and attemps to expand it into a fully formed region e.g ue1 -> us-east-1
+// ExpandRegion takes a string and attempts to expand it into a fully formed region e.g ue1 -> us-east-1
 //
-// If region is an empty string, the DefaultRegion is returned
+// If region is an empty string, the DefaultRegion is returned.
 //
 // ExpandRegion does not attempt to fully validate regions and may produce regions which do not exist, for example as2 -> ap-south-2 which is not a valid region
 func ExpandRegion(region string) (string, error) {

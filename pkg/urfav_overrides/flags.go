@@ -5,6 +5,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -101,10 +102,8 @@ func normalizeFlags(flags []cli.Flag, set *flag.FlagSet) error {
 }
 func (set *Flags) searchFS(name string) []string {
 	for _, f := range set.urFavFlags {
-		for _, n := range f.Names() {
-			if n == name {
-				return f.Names()
-			}
+		if slices.Contains(f.Names(), name) {
+			return f.Names()
 		}
 	}
 	return nil

@@ -35,7 +35,7 @@ type SSOToken struct {
 	Expiry                time.Time `json:"Expiry"`
 	ClientID              string    `json:"clientId,omitempty"`
 	ClientSecret          string    `json:"clientSecret,omitempty"`
-	RegistrationExpiresAt time.Time `json:"registrationExpiresAt,omitempty"`
+	RegistrationExpiresAt time.Time `json:"registrationExpiresAt"`
 	Region                string    `json:"region,omitempty"`
 	RefreshToken          *string   `json:"refreshToken,omitempty"`
 }

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/fwdcloudsec/granted/pkg/config"
 	"github.com/fatih/structs"
+	"github.com/fwdcloudsec/granted/pkg/config"
 	"github.com/olekukonko/tablewriter"
 	"github.com/urfave/cli/v2"
 )

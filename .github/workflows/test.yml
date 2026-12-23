@@ -48,7 +48,7 @@ jobs:
         uses: golangci/golangci-lint-action@v8
         timeout-minutes: 5
         with:
-          version: latest
+          version: v2.16.0
           args: --timeout 5m
 
   shellcheck:

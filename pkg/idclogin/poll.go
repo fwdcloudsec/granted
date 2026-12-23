@@ -36,10 +36,9 @@ func pollToken(ctx context.Context, c *ssooidc.Client, clientSecret string, clie
 			DeviceCode:   &deviceCode,
 			GrantType:    aws.String("urn:ietf:params:oauth:grant-type:device_code"),
 		})
-		var pendingAuth *ssooidctypes.AuthorizationPendingException
 		if err == nil {
 			return token, nil
-		} else if !errors.As(err, &pendingAuth) {
+		} else if _, ok := errors.AsType[*ssooidctypes.AuthorizationPendingException](err); !ok {
 			return nil, err
 		}
 

@@ -16,7 +16,7 @@ type FrecentProfiles struct {
 // should be called after selecting a profile to update frecency cache
 // wrap this method in a go routine to avoid blocking the user
 func (f *FrecentProfiles) Update(selectedProfile string) {
-	s := make([]interface{}, len(f.toRemove))
+	s := make([]any, len(f.toRemove))
 	for i, v := range f.toRemove {
 		s[i] = v
 	}

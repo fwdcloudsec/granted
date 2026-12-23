@@ -62,7 +62,7 @@ var SetConfigCommand = cli.Command{
 			return fmt.Errorf("the selected field %s is not a valid config parameter", selectedFieldName)
 		}
 		// Prompt the user to update the field
-		var value interface{}
+		var value any
 
 		switch selectedField.Kind() {
 		case reflect.Bool:

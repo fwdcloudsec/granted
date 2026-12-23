@@ -73,11 +73,12 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 	} else {
 		role, err := ssoClient.GetRoleCredentials(ctx, &sso.GetRoleCredentialsInput{AccessToken: accessToken, AccountId: &rootProfile.AWSConfig.SSOAccountID, RoleName: &rootProfile.AWSConfig.SSORoleName})
 		if err != nil {
-			serr, ok := err.(*smithy.OperationError)
-			if ok {
+			var serr *smithy.OperationError
+			if errors.As(err, &serr) {
 				// If the err is of type ForbiddenRequest the user doesn't have an
 				// IAM Identity Center account assignment which matches the one requested.
-				if httpErr, ok := serr.Err.(*awshttp.ResponseError); ok {
+				var httpErr *awshttp.ResponseError
+				if errors.As(serr.Err, &httpErr) {
 					if httpErr.HTTPStatusCode() == http.StatusForbidden {
 						return aws.Credentials{}, NoAccessError{Err: err}
 					}
@@ -100,7 +101,6 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 	credProvider := &CredProv{rootCreds}
 
 	if requiresAssuming {
-		// return creds, nil
 		toAssume := append([]*Profile{}, c.Parents[1:]...)
 		toAssume = append(toAssume, c)
 		for i, p := range toAssume {
@@ -132,7 +132,7 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 			// only print for sub assumes because the final credentials are printed at the end of the assume command
 			// this is here for visibility into role traversals when assuming a final profile with sso
 			if i < len(toAssume)-1 {
-				durationDescription := durafmt.Parse(time.Until(stsCreds.Expires) * time.Second).LimitFirstN(1).String()
+				durationDescription := durafmt.Parse(time.Until(stsCreds.Expires)).LimitFirstN(1).String()
 				clio.Successf("Assumed parent profile: [%s](%s) session credentials will expire %s", p.Name, region, durationDescription)
 			}
 			credProvider = &CredProv{stsCreds}
@@ -231,15 +231,16 @@ func (c *Profile) SSOLogin(ctx context.Context, configOpts ConfigOpts) (aws.Cred
 func (c *Profile) getRoleCredentialsWithRetry(ctx context.Context, ssoClient *sso.Client, accessToken *string, rootProfile *Profile) (*ssotypes.RoleCredentials, error) {
 	maxRetry := 5
 	var er error
-	for i := 0; i < maxRetry; i++ {
+	for i := range maxRetry {
 		res, err := ssoClient.GetRoleCredentials(ctx, &sso.GetRoleCredentialsInput{AccessToken: accessToken, AccountId: &rootProfile.AWSConfig.SSOAccountID, RoleName: &rootProfile.AWSConfig.SSORoleName})
 		if err == nil {
 			return res.RoleCredentials, nil
 		} else {
-			serr, ok := err.(*smithy.OperationError)
-			if ok {
+			var serr *smithy.OperationError
+			if errors.As(err, &serr) {
 				// If the err is of type ForbiddenRequest then retry
-				if httpErr, ok := serr.Err.(*awshttp.ResponseError); ok {
+				var httpErr *awshttp.ResponseError
+				if errors.As(serr.Err, &httpErr) {
 					if httpErr.HTTPStatusCode() == http.StatusForbidden {
 						clio.Debugf("failed assuming attempt %d", i)
 						// Increase the backoff duration by a second each time we retry
