@@ -12,7 +12,7 @@ func TestForBrowser(t *testing.T) {
 	const url = "https://commonfate.io"
 
 	// 'open' on macOS, 'xdg-open' on Linux.
-	open := browser.OpenCommand()
+	open := browser.OpenCommand(goos)
 
 	tests := []struct {
 		name    string
@@ -149,6 +149,38 @@ func TestForBrowser_OpenLaunchersDoNotForkProcess(t *testing.T) {
 		if l.UseForkProcess() {
 			t.Errorf("ForBrowser(%s).UseForkProcess() = true, want false", key)
 		}
+	}
+}
+
+// The launchers that use 'open' build the macOS command whatever OS the tests
+// run on.
+func TestOpenLaunchersOnDarwin(t *testing.T) {
+	const url = "https://commonfate.io"
+
+	saved := goos
+	t.Cleanup(func() { goos = saved })
+	goos = "darwin"
+
+	tests := []struct {
+		name     string
+		launcher Launcher
+		want     []string
+	}{
+		{name: "safari", launcher: Safari{}, want: []string{"open", "-a", "Safari", url}},
+		{name: "arc", launcher: Arc{}, want: []string{"open", "-a", "Arc", url}},
+		{name: "open", launcher: Open{}, want: []string{"open", url}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.launcher.LaunchCommand(url, "")
+			if err != nil {
+				t.Fatalf("LaunchCommand() unexpected error = %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("LaunchCommand() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
