@@ -144,7 +144,7 @@ func ReadPlaintextSsoCreds(startUrl, ssoSessionName string) (SSOPlainTextOut, er
 	}
 
 	if ssoSessionName != "" {
-		return readSessionCacheFile(path, startUrl, ssoSessionName)
+		return readCacheFileForSession(path, startUrl, ssoSessionName)
 	}
 
 	// Without an sso-session, scan the cache for a file with a matching start URL.
@@ -194,7 +194,7 @@ func ReadPlaintextSsoCreds(startUrl, ssoSessionName string) (SSOPlainTextOut, er
 	return SSOPlainTextOut{}, fmt.Errorf("no valid sso token found")
 }
 
-func readSessionCacheFile(dir, startUrl, ssoSessionName string) (SSOPlainTextOut, error) {
+func readCacheFileForSession(dir, startUrl, ssoSessionName string) (SSOPlainTextOut, error) {
 	name, err := getCacheFileName(ssoSessionName)
 	if err != nil {
 		return SSOPlainTextOut{}, err
