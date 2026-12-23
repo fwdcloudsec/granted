@@ -2,9 +2,14 @@ package launcher
 
 import (
 	"errors"
+	"runtime"
 
 	"github.com/fwdcloudsec/granted/pkg/browser"
 )
+
+// goos is runtime.GOOS, overridable in tests. Launchers use it for every
+// OS-specific choice, so that a test can build the whole command for one OS.
+var goos = runtime.GOOS
 
 // Launchers give a command that we need to run in order to launch a browser, such as
 // 'open <URL>' or 'firefox --new-tab <URL>'. The returned command is a string slice,

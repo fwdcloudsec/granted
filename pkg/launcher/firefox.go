@@ -1,14 +1,10 @@
 package launcher
 
 import (
-	"runtime"
 	"strings"
 
 	"github.com/fwdcloudsec/granted/pkg/browser"
 )
-
-// goos is runtime.GOOS, overridable in tests.
-var goos = runtime.GOOS
 
 type Firefox struct {
 	// ExecutablePath is the path to the Firefox binary on the system.
@@ -35,7 +31,7 @@ func firefoxLaunchCommand(executablePath, url string) []string {
 	if app := macAppBundle(executablePath); app != "" {
 		// -u makes 'open' treat the argument as a URL even though the
 		// ext+granted-containers: scheme is not registered with the system.
-		return []string{browser.OpenCommand(), "-a", app, "-u", url}
+		return []string{browser.OpenCommand(goos), "-a", app, "-u", url}
 	}
 	return []string{executablePath, "--new-tab", url}
 }
