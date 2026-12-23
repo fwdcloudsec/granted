@@ -23,7 +23,7 @@ func (s *SecureStorage) HasKey(key string) (bool, error) {
 		return false, err
 	}
 	_, err = ring.Get(key)
-	if err == keyring.ErrKeyNotFound {
+	if errors.Is(err, keyring.ErrKeyNotFound) {
 		return false, nil
 	}
 	if err != nil {
@@ -33,7 +33,7 @@ func (s *SecureStorage) HasKey(key string) (bool, error) {
 }
 
 // returns keyring.ErrKeyNotFound if not found
-func (s *SecureStorage) Retrieve(key string, target interface{}) error {
+func (s *SecureStorage) Retrieve(key string, target any) error {
 	ring, err := s.openKeyring()
 	if err != nil {
 		return err
@@ -45,7 +45,7 @@ func (s *SecureStorage) Retrieve(key string, target interface{}) error {
 	return json.Unmarshal(keyringItem.Data, &target)
 }
 
-func (s *SecureStorage) Store(key string, payload interface{}) error {
+func (s *SecureStorage) Store(key string, payload any) error {
 	ring, err := s.openKeyring()
 	if err != nil {
 		return err

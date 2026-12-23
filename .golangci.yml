@@ -1,0 +1,34 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - durationcheck
+    - errorlint
+    - gocritic
+    - misspell
+    - modernize
+    - nilerr
+    - nolintlint
+    - unconvert
+    - unparam
+    - usetesting
+  settings:
+    gocritic:
+      disable-all: true
+      enabled-checks:
+        - commentedOutCode
+        - unlambda
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+formatters:
+  enable:
+    - gofmt
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

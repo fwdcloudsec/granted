@@ -75,23 +75,23 @@ func (p PartitionHost) RegionalConsoleHostString(region string) string {
 func GetPartitionFromRegion(region string) PartitionHost {
 	partition := strings.Split(region, "-")
 	if partition[0] == "cn" {
-		return PartitionHost(Cn)
+		return Cn
 	}
 	if partition[0] == "eusc" {
-		return PartitionHost(Eusc)
+		return Eusc
 	}
 	if len(partition) > 1 {
 		if partition[1] == "iso" {
-			return PartitionHost(ISO)
+			return ISO
 		}
 		if partition[1] == "isob" {
-			return PartitionHost(ISOB)
+			return ISOB
 		}
 		if partition[1] == "gov" {
-			return PartitionHost(Gov)
+			return Gov
 		}
 	}
-	return PartitionHost(Default)
+	return Default
 }
 
 func GetRegionPrefixFromRegion(region string) string {

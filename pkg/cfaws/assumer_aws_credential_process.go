@@ -2,6 +2,7 @@ package cfaws
 
 import (
 	"context"
+	"slices"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -112,10 +113,5 @@ func (cpa *CredentialProcessAssumer) Type() string {
 
 // inspect for any credential processes with the saml2aws tool
 func (cpa *CredentialProcessAssumer) ProfileMatchesType(rawProfile *ini.Section, parsedProfile config.SharedConfig) bool {
-	for _, k := range rawProfile.KeyStrings() {
-		if k == "credential_process" {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(rawProfile.KeyStrings(), "credential_process")
 }

@@ -73,7 +73,7 @@ var ConsoleCommand = cli.Command{
 		} else {
 			if cfg.DefaultBrowser == browser.CustomKey {
 				l, err = launcher.CustomFromLaunchTemplate(cfg.AWSConsoleBrowserLaunchTemplate, c.StringSlice("browser-launch-template-arg"))
-				if err == launcher.ErrLaunchTemplateNotConfigured {
+				if errors.Is(err, launcher.ErrLaunchTemplateNotConfigured) {
 					return errors.New("error configuring custom browser, ensure that [AWSConsoleBrowserLaunchTemplate] is specified in your Granted config file")
 				}
 				if err != nil {

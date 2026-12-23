@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/common-fate/grab"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -41,7 +40,7 @@ func TestFieldOptions(t *testing.T) {
 					D *string
 				}{
 					C: "C",
-					D: grab.Ptr("D"),
+					D: new("D"),
 				},
 			},
 			want: []string{"A", "B.C", "B.D"},

@@ -2,6 +2,7 @@ package cfaws
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -19,7 +20,6 @@ import (
 	"github.com/fwdcloudsec/granted/pkg/idclogin"
 	"github.com/fwdcloudsec/granted/pkg/securestorage"
 	"github.com/hako/durafmt"
-	"github.com/pkg/errors"
 	"gopkg.in/ini.v1"
 )
 
@@ -62,8 +62,7 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 	if configOpts.ShouldRetryAssuming != nil && *configOpts.ShouldRetryAssuming {
 		roleCredentials, err := c.getRoleCredentialsWithRetry(ctx, ssoClient, accessToken, rootProfile)
 		if err != nil {
-			var unauthorised *ssotypes.UnauthorizedException
-			if errors.As(err, &unauthorised) {
+			if _, ok := errors.AsType[*ssotypes.UnauthorizedException](err); ok {
 				// possible error with the access token we used, in this case we should clear our cached token and request a new one if the user tries again
 				secureSSOTokenStorage.ClearSSOToken(ssoTokenKey)
 			}
@@ -73,20 +72,15 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 	} else {
 		role, err := ssoClient.GetRoleCredentials(ctx, &sso.GetRoleCredentialsInput{AccessToken: accessToken, AccountId: &rootProfile.AWSConfig.SSOAccountID, RoleName: &rootProfile.AWSConfig.SSORoleName})
 		if err != nil {
-			serr, ok := err.(*smithy.OperationError)
-			if ok {
-				// If the err is of type ForbiddenRequest the user doesn't have an
-				// IAM Identity Center account assignment which matches the one requested.
-				if httpErr, ok := serr.Err.(*awshttp.ResponseError); ok {
-					if httpErr.HTTPStatusCode() == http.StatusForbidden {
-						return aws.Credentials{}, NoAccessError{Err: err}
-					}
+			// If the err is of type ForbiddenRequest the user doesn't have an
+			// IAM Identity Center account assignment which matches the one requested.
+			if httpErr, ok := errors.AsType[*awshttp.ResponseError](err); ok {
+				if httpErr.HTTPStatusCode() == http.StatusForbidden {
+					return aws.Credentials{}, NoAccessError{Err: err}
 				}
-
 			}
 
-			var unauthorised *ssotypes.UnauthorizedException
-			if errors.As(err, &unauthorised) {
+			if _, ok := errors.AsType[*ssotypes.UnauthorizedException](err); ok {
 				// possible error with the access token we used, in this case we should clear our cached token and request a new one if the user tries again
 				secureSSOTokenStorage.ClearSSOToken(ssoTokenKey)
 			}
@@ -100,7 +94,6 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 	credProvider := &CredProv{rootCreds}
 
 	if requiresAssuming {
-		// return creds, nil
 		toAssume := append([]*Profile{}, c.Parents[1:]...)
 		toAssume = append(toAssume, c)
 		for i, p := range toAssume {
@@ -132,7 +125,7 @@ func (c *Profile) SSOLoginWithToken(ctx context.Context, cfg *aws.Config, access
 			// only print for sub assumes because the final credentials are printed at the end of the assume command
 			// this is here for visibility into role traversals when assuming a final profile with sso
 			if i < len(toAssume)-1 {
-				durationDescription := durafmt.Parse(time.Until(stsCreds.Expires) * time.Second).LimitFirstN(1).String()
+				durationDescription := durafmt.Parse(time.Until(stsCreds.Expires)).LimitFirstN(1).String()
 				clio.Successf("Assumed parent profile: [%s](%s) session credentials will expire %s", p.Name, region, durationDescription)
 			}
 			credProvider = &CredProv{stsCreds}
@@ -231,28 +224,26 @@ func (c *Profile) SSOLogin(ctx context.Context, configOpts ConfigOpts) (aws.Cred
 func (c *Profile) getRoleCredentialsWithRetry(ctx context.Context, ssoClient *sso.Client, accessToken *string, rootProfile *Profile) (*ssotypes.RoleCredentials, error) {
 	maxRetry := 5
 	var er error
-	for i := 0; i < maxRetry; i++ {
+	for i := range maxRetry {
 		res, err := ssoClient.GetRoleCredentials(ctx, &sso.GetRoleCredentialsInput{AccessToken: accessToken, AccountId: &rootProfile.AWSConfig.SSOAccountID, RoleName: &rootProfile.AWSConfig.SSORoleName})
 		if err == nil {
 			return res.RoleCredentials, nil
 		} else {
-			serr, ok := err.(*smithy.OperationError)
-			if ok {
-				// If the err is of type ForbiddenRequest then retry
-				if httpErr, ok := serr.Err.(*awshttp.ResponseError); ok {
-					if httpErr.HTTPStatusCode() == http.StatusForbidden {
-						clio.Debugf("failed assuming attempt %d", i)
-						// Increase the backoff duration by a second each time we retry
-						time.Sleep(time.Second * time.Duration(i+1))
-					}
-				}
-			} else {
+			if _, ok := errors.AsType[*smithy.OperationError](err); !ok {
 				return nil, err
+			}
+			// If the err is of type ForbiddenRequest then retry
+			if httpErr, ok := errors.AsType[*awshttp.ResponseError](err); ok {
+				if httpErr.HTTPStatusCode() == http.StatusForbidden {
+					clio.Debugf("failed assuming attempt %d", i)
+					// Increase the backoff duration by a second each time we retry
+					time.Sleep(time.Second * time.Duration(i+1))
+				}
 			}
 
 			er = err
 		}
 	}
 
-	return nil, errors.Wrap(er, "max retries exceeded")
+	return nil, fmt.Errorf("max retries exceeded: %w", er)
 }

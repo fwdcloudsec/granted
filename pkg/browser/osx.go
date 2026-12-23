@@ -63,7 +63,7 @@ func HandleOSXBrowserSearch() (string, error) {
 	plist := &plist{}
 
 	// unmarshal the xml into the structs
-	err = xml.Unmarshal([]byte(data), &plist)
+	err = xml.Unmarshal(data, &plist)
 	if err != nil {
 		clio.Debug(err.Error())
 	}

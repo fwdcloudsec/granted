@@ -7,21 +7,14 @@ import (
 )
 
 func TestCloneWithRef(t *testing.T) {
-	// Create a temporary directory for the test
-	tempDir, err := os.MkdirTemp("", "git-clone-test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer func() {
-		_ = os.RemoveAll(tempDir)
-	}()
+	tempDir := t.TempDir()
 
 	// Define test cases
 	tests := []struct {
-		name     string
-		repoURL  string
-		ref      string
-		wantErr  bool
+		name    string
+		repoURL string
+		ref     string
+		wantErr bool
 	}{
 		{
 			name:    "clone with main branch",
@@ -53,7 +46,7 @@ func TestCloneWithRef(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create a unique directory for each test
 			cloneDir := filepath.Join(tempDir, tt.name)
-			
+
 			err := CloneWithRef(tt.repoURL, cloneDir, tt.ref)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("CloneWithRef() error = %v, wantErr %v", err, tt.wantErr)

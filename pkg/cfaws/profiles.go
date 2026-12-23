@@ -433,7 +433,7 @@ func (p *Profile) LoadPlainTextSSOToken(ctx context.Context, profile string) (aw
 		}
 
 		// if the token has expired or invalid then
-		if _, ok := err.(*ssocreds.InvalidTokenError); ok {
+		if _, ok := errors.AsType[*ssocreds.InvalidTokenError](err); ok {
 			return aws.Credentials{}, nil
 		}
 

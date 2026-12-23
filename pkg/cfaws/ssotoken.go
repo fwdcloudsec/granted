@@ -49,7 +49,7 @@ func CreatePlainTextSSO(awsConfig config.SharedConfig, token *securestorage.SSOT
 func (s *SSOPlainTextOut) DumpToCacheDirectory() error {
 	jsonOut, err := json.Marshal(s)
 	if err != nil {
-		return fmt.Errorf("unable to parse token to json with err %s", err)
+		return fmt.Errorf("unable to parse token to json with err %w", err)
 	}
 
 	// AWS uses the session name if present, else use startUrl
@@ -90,7 +90,7 @@ func dumpTokenFile(jsonToken []byte, key string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		err := os.MkdirAll(path, 0700)
 		if err != nil {
-			return fmt.Errorf("unable to create sso cache directory with err: %s", err)
+			return fmt.Errorf("unable to create sso cache directory with err: %w", err)
 		}
 	}
 

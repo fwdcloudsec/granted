@@ -36,13 +36,13 @@ var CompletionCommand = cli.Command{
 		shell := c.String("shell")
 		switch shell {
 		case "fish":
-			err = installFishCompletions(c)
+			err = installFishCompletions()
 		case "zsh":
-			err = installZSHCompletions(c)
+			err = installZSHCompletions()
 		case "tcsh":
-			err = installTcshCompletions(c)
+			clio.Info("We don't have completion support for tcsh yet, check out our docs to find out how to let us know you want this feature https://granted.dev/autocompletion")
 		case "bash":
-			err = installBashCompletions(c)
+			clio.Info("We don't have completion support for bash yet, check out our docs to find out how to let us know you want this feature https://granted.dev/autocompletion")
 		default:
 			clio.Info("To install completions for other shells, please see our docs: https://docs.granted.dev/configuration#autocompletion")
 		}
@@ -52,7 +52,7 @@ var CompletionCommand = cli.Command{
 	Description: "Install completions for fish, zsh, or bash. To install completions for other shells, please see our docs:\nhttps://docs.granted.dev/configuration#autocompletion\n",
 }
 
-func installFishCompletions(c *cli.Context) error {
+func installFishCompletions() error {
 	tmpl, err := template.ParseFS(templateFiles, "templates/*")
 	if err != nil {
 		return err
@@ -109,7 +109,7 @@ type AutoCompleteTemplateData struct {
 	Program string
 }
 
-func installZSHCompletions(c *cli.Context) error {
+func installZSHCompletions() error {
 	file, err := shells.GetZshConfigFile()
 	if err != nil {
 		return err
@@ -166,15 +166,5 @@ func installZSHCompletions(c *cli.Context) error {
 	}
 	clio.Success("ZSH autocompletions generated successfully")
 	clio.Warn("A shell restart is required to apply changes, please open a new terminal to test that autocomplete is working")
-	return nil
-}
-
-func installBashCompletions(c *cli.Context) error {
-	clio.Info("We don't have completion support for bash yet, check out our docs to find out how to let us know you want this feature https://granted.dev/autocompletion")
-	return nil
-}
-
-func installTcshCompletions(c *cli.Context) error {
-	clio.Info("We don't have completion support for tcsh yet, check out our docs to find out how to let us know you want this feature https://granted.dev/autocompletion")
 	return nil
 }

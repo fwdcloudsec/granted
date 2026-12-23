@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/common-fate/clio"
@@ -148,7 +149,7 @@ func WithRegistry(src *ini.File, dst *ini.File, opts RegistryOpts) (*ini.File, e
 			continue
 		}
 
-		isDuplicate := contains(currentProfiles, sec.Name())
+		isDuplicate := slices.Contains(currentProfiles, sec.Name())
 
 		if !isDuplicate {
 			f, err := tmp.NewSection(sec.Name())
@@ -209,16 +210,6 @@ func WithRegistry(src *ini.File, dst *ini.File, opts RegistryOpts) (*ini.File, e
 	}
 
 	return tmp, nil
-}
-
-func contains(arr []string, s string) bool {
-	for _, v := range arr {
-		if v == s {
-			return true
-		}
-	}
-
-	return false
 }
 
 func appendNamespaceToDuplicateSections(pName string, namespace string) string {

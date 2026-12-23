@@ -228,7 +228,7 @@ func HandleBrowserWizard(ctx *cli.Context) (string, error) {
 	return browserName, ConfigureBrowserSelection(browserName, "")
 }
 
-// ConfigureBrowserSelection will verify the existance of the browser executable and promot for a path if it cannot be found
+// ConfigureBrowserSelection will verify the existence of the browser executable and promot for a path if it cannot be found
 func ConfigureBrowserSelection(browserName string, path string) error {
 	browserKey := GetBrowserKey(browserName)
 	title := cases.Title(language.AmericanEnglish)

@@ -9,6 +9,7 @@ The development instructions below pertain to Unix-based systems like Linux and 
 In order to develop Granted you'll need the following:
 
 - [Go 1.26](https://go.dev/doc/install)
+- [golangci-lint v2.16](https://golangci-lint.run/docs/welcome/install/)
 
 ## Getting started
 
@@ -29,6 +30,22 @@ make cli
 ```
 
 The CLI should now be available on your PATH as `dgranted` and `dassume`.
+
+## Making a change
+
+Our code guidelines are in the [development guide](./AGENTS.md). They apply to everyone, whether or not you use a coding agent.
+
+Before opening a pull request, run:
+
+```
+go vet ./...
+go test ./...
+golangci-lint run
+```
+
+CI runs the same checks.
+
+AI-assisted contributions are welcome. Please say in the pull request description if you used AI tools, and read the whole diff yourself before asking for a review.
 
 ## Creating a bug report
 

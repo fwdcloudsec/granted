@@ -116,8 +116,7 @@ var AddCommand = cli.Command{
 			PrefixAllProfiles:       prefixAllProfiles,
 			PrefixDuplicateProfiles: prefixDuplicateProfiles,
 		})
-		var dpe awsmerge.DuplicateProfileError
-		if errors.As(err, &dpe) {
+		if _, ok := errors.AsType[awsmerge.DuplicateProfileError](err); ok {
 			clio.Warnf(err.Error())
 
 			const (

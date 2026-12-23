@@ -1,6 +1,8 @@
 package registry
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path"
 
@@ -86,9 +88,12 @@ var SetupCommand = cli.Command{
 // sanity check: verify that a config file doesn't already exist.
 // if it does, the user may have run this command by mistake.
 func ensureConfigDoesntExist(dir string) error {
-	_, err := os.Open(path.Join(dir, "granted.yml"))
-	if err != nil {
+	_, err := os.Stat(path.Join(dir, "granted.yml"))
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
+	}
+	if err != nil {
+		return err
 	}
 
 	// if we get here, the config file exists and is at risk of being overwritten.

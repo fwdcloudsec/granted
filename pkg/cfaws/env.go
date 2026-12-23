@@ -13,7 +13,7 @@ import (
 )
 
 // WriteCredentialsToDotenv will check if a .env file exists and prompt to create one if it does not.
-// After the file exists, it will be opened, credentaisl added and then written to disc
+// After the file exists, it will be opened, credentials added and then written to disc
 func WriteCredentialsToDotenv(region string, creds aws.Credentials) error {
 	if _, err := os.Stat("./.env"); os.IsNotExist(err) {
 		ans := false

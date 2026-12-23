@@ -41,7 +41,7 @@ type execConfig struct {
 }
 
 // processArgsAndExecFlag will return the profileName if provided and the exec command config if the exec flag is used
-// this supports both the -- variant and the legacy flag when passes the command and args as a string for backwards compatability
+// this supports both the -- variant and the legacy flag when passes the command and args as a string for backwards compatibility
 func processArgsAndExecFlag(c *cli.Context, assumeFlags *cfflags.Flags) (string, *execConfig, error) {
 	execFlag := assumeFlags.String("exec")
 	clio.Debugw("process args", "execFlag", execFlag, "osargs", os.Args, "c.args", c.Args().Slice())
@@ -181,11 +181,9 @@ func AssumeCommand(c *cli.Context) error {
 		}
 		if profileName != "" {
 			// background task to update the frecency cache
-			wg.Add(1)
-			go func() {
+			wg.Go(func() {
 				cfaws.UpdateFrecencyCache(profileName)
-				wg.Done()
-			}()
+			})
 		}
 
 		// if profile is still "" here, then prompt to select a profile
@@ -198,11 +196,9 @@ func AssumeCommand(c *cli.Context) error {
 			}
 			profileName = selected.Name
 			// background task to update the frecency cache
-			wg.Add(1)
-			go func() {
+			wg.Go(func() {
 				cfaws.UpdateFrecencyCache(profileName)
-				wg.Done()
-			}()
+			})
 		}
 
 		// finally, load the profile and initialise it, this builds the parent tree structure
@@ -257,7 +253,7 @@ func AssumeCommand(c *cli.Context) error {
 		regionFlag := assumeFlags.String("region")
 		region, err = cfaws.ExpandRegion(regionFlag)
 		if err != nil {
-			return fmt.Errorf("couldn't parse region %s: %v", region, err)
+			return fmt.Errorf("couldn't parse region %s: %w", region, err)
 		}
 	} else {
 		region, err = profile.Region(c.Context)
@@ -353,7 +349,7 @@ func AssumeCommand(c *cli.Context) error {
 		var l launcher.Launcher
 		if cfg.DefaultBrowser == browser.CustomKey {
 			l, err = launcher.CustomFromLaunchTemplate(cfg.AWSConsoleBrowserLaunchTemplate, c.StringSlice("browser-launch-template-arg"))
-			if err == launcher.ErrLaunchTemplateNotConfigured {
+			if errors.Is(err, launcher.ErrLaunchTemplateNotConfigured) {
 				return errors.New("error configuring custom browser, ensure that [AWSConsoleBrowserLaunchTemplate] is specified in your Granted config file")
 			}
 			if err != nil {
@@ -448,7 +444,7 @@ func AssumeCommand(c *cli.Context) error {
 			if applyExportSuffix {
 				if cfg.ExportCredentialSuffix == nil {
 					profileName = profile.Name
-					clio.Warn("No credential suffix found. This can cause issues with using exported credentials if conflicting profiles exist. Run `granted settings export-suffix set` to set one. Set to empty string to supress this warning")
+					clio.Warn("No credential suffix found. This can cause issues with using exported credentials if conflicting profiles exist. Run `granted settings export-suffix set` to set one. Set to empty string to suppress this warning")
 				} else if *cfg.ExportCredentialSuffix != "" {
 					profileName = profile.Name + "-" + *cfg.ExportCredentialSuffix
 				} else {
@@ -517,8 +513,8 @@ func AssumeCommand(c *cli.Context) error {
 
 // PrepareCredentialsForShellScript will set empty values to "None", this is required by the shell script to identify which variables to unset
 // it is also required to ensure that the return values are correctly split, e.g if sessionToken is "" then profile name will be used to set the session token environment variable
-func PrepareStringsForShellScript(in []string) []interface{} {
-	out := []interface{}{}
+func PrepareStringsForShellScript(in []string) []any {
+	out := []any{}
 	for _, s := range in {
 		if s == "" {
 			out = append(out, "None")

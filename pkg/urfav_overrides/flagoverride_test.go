@@ -1,7 +1,6 @@
 package cfflags
 
 import (
-	"fmt"
 	"os"
 	"testing"
 
@@ -46,8 +45,7 @@ func TestFlagsPassToCFFlags(t *testing.T) {
 
 	err := app.Run(os.Args)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s\n", err)
-		os.Exit(1)
+		t.Fatal(err)
 	}
 
 }

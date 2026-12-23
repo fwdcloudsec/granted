@@ -10,7 +10,7 @@ import (
 	"github.com/urfave/cli/v2"
 )
 
-// Profile Registry data structure has been updated to accomodate different registry level options.
+// Profile Registry data structure has been updated to accommodate different registry level options.
 // If any user is using the previous configuration then prompt user to update the registry values.
 var MigrateCommand = cli.Command{
 	Name:        "migrate",

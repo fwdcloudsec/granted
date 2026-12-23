@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -228,7 +229,7 @@ func (d *GrantedDoctor) CheckValidCredentials(ctx context.Context, token cfaws.S
 
 	cfg := cfaws.LoadSSOConfig(ctx, d.Profile.SSORegion(), d.Profile.Name)
 	creds, err := d.Profile.SSOLoginWithToken(ctx, &cfg, &token.AccessToken, secureSSOTokenStorage, cfaws.ConfigOpts{UseAuthorizationCode: gCfg.UseAuthorizationCode})
-	if _, ok := err.(cfaws.NoAccessError); ok {
+	if _, ok := errors.AsType[cfaws.NoAccessError](err); ok {
 		clio.Info("No access to current profile, skipping...\n")
 		return nil
 	}
@@ -248,7 +249,7 @@ func (d *GrantedDoctor) CheckValidCredentials(ctx context.Context, token cfaws.S
 	input := &sts.GetCallerIdentityInput{}
 	_, err = client.GetCallerIdentity(ctx, input)
 	if err != nil {
-		clio.Errorf("[FAILED] Credentials found for %s were not expired but failed sts api call", token.StartUrl)
+		clio.Errorf("[FAILED] Credentials found for %s were not expired but failed sts api call: %s", token.StartUrl, err)
 		return nil
 
 	}

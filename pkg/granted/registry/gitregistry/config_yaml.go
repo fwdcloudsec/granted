@@ -98,7 +98,7 @@ func (c ConfigYAML) PromptRequiredKeys(passedKeys []string, interactive bool, re
 				// in its STDIO except the JSON output that AWS credential_process expects.
 				// so fail with warning that there are required keys you need to fill by running granted sync.
 				if !interactive {
-					clio.Errorf("Error syncing registry '%s'. You need to enter value for required key: '%s' before you can preceed.", registryName, fieldName)
+					clio.Errorf("Error syncing registry '%s'. You need to enter value for required key: '%s' before you can proceed.", registryName, fieldName)
 					clio.Errorf("run 'granted registry sync' to enter value for the required key")
 
 					return fmt.Errorf("sync failed")
@@ -160,7 +160,7 @@ func (c ConfigYAML) PromptRequiredKeys(passedKeys []string, interactive bool, re
 }
 
 // This is used when user enters the required key through cli prompts.
-func SaveKeys(gConf *grantedConfig.Config, ansmap map[string]interface{}) error {
+func SaveKeys(gConf *grantedConfig.Config, ansmap map[string]any) error {
 	for k, v := range ansmap {
 		if len(gConf.ProfileRegistry.RequiredKeys) == 0 {
 			var requiredKeys = make(map[string]string)

@@ -251,8 +251,7 @@ func UninstallDefaultShellAlias() error {
 // Install the Granted alias to a config file for a specified shell.
 func Install(cfg Config) error {
 	err := shells.AppendLine(cfg.File, cfg.Alias)
-	var aee *shells.ErrLineAlreadyExists
-	if errors.As(err, &aee) {
+	if _, ok := errors.AsType[*shells.ErrLineAlreadyExists](err); ok {
 		return &ErrAlreadyInstalled{File: cfg.File}
 	}
 	return err
@@ -261,8 +260,7 @@ func Install(cfg Config) error {
 // Uninstall the Granted alias to a config file for a specified shell.
 func Uninstall(cfg Config) error {
 	err := shells.RemoveLine(cfg.File, cfg.Alias)
-	var aee *shells.ErrLineAlreadyExists
-	if errors.As(err, &aee) {
+	if _, ok := errors.AsType[*shells.ErrLineAlreadyExists](err); ok {
 		return &ErrNotInstalled{File: cfg.File}
 	}
 	return err

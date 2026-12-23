@@ -1,6 +1,7 @@
 package securestorage
 
 import (
+	"errors"
 	"time"
 
 	"github.com/99designs/keyring"
@@ -43,7 +44,7 @@ func NewDeviceCodeSecureStorage() DeviceCodeSecureStorage {
 func (i *DeviceCodeSecureStorage) GetValidUserCodes() (AllUserCodes, error) {
 	var u AllUserCodes
 	err := i.SecureStorage.Retrieve("codes", &u)
-	if err == keyring.ErrKeyNotFound {
+	if errors.Is(err, keyring.ErrKeyNotFound) {
 		return AllUserCodes{}, nil
 	}
 

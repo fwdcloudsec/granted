@@ -161,7 +161,7 @@ func (aia *AwsIamAssumer) AssumeTerminal(ctx context.Context, c *Profile, config
 				return aws.Credentials{}, err
 			}
 		} else {
-			// else for normal shared credentails, retrieve the long living credentials
+			// else for normal shared credentials, retrieve the long living credentials
 			clio.Debugw("generating long-lived credentials", "assumer", aia.Type(), "profile_type", "credentials")
 			credentials, err = aws.NewCredentialsCache(cfg.Credentials).Retrieve(ctx)
 			if err != nil {

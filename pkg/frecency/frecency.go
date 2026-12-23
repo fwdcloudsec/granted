@@ -25,7 +25,7 @@ type FrecencyStore struct {
 }
 
 type Entry struct {
-	Entry                interface{}
+	Entry                any
 	Frequency            int
 	LastUsed             time.Time
 	FrequencyScore       float64
@@ -33,22 +33,9 @@ type Entry struct {
 	FrecencySortingScore float64
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 // Returns the cached entries stored in descending order by frecency, optionally limit the returned results
-func (store *FrecencyStore) GetFrecentEntriess(optionalLimit *int) []interface{} {
-	entries := []interface{}{}
+func (store *FrecencyStore) GetFrecentEntriess(optionalLimit *int) []any {
+	entries := []any{}
 	limit := len(store.Entries)
 	if optionalLimit != nil && *optionalLimit >= 0 {
 		limit = min(*optionalLimit, limit)
@@ -95,7 +82,7 @@ func remove(slice []*Entry, s int) []*Entry {
 }
 
 // delete a single entry from the frecency store
-func (store *FrecencyStore) Delete(toRemove interface{}) error {
+func (store *FrecencyStore) Delete(toRemove any) error {
 	index := -1
 	for i, r := range store.Entries {
 		if toRemove == r.Entry {
@@ -110,7 +97,7 @@ func (store *FrecencyStore) Delete(toRemove interface{}) error {
 }
 
 // deletes all elements from the frecency store
-func (store *FrecencyStore) DeleteAll(toRemove []interface{}) error {
+func (store *FrecencyStore) DeleteAll(toRemove []any) error {
 	newList := []*Entry{}
 	remove := false
 	for i, r := range store.Entries {
@@ -133,7 +120,7 @@ func (store *FrecencyStore) DeleteAll(toRemove []interface{}) error {
 // This operation will reevaluate the frecency scores after inserting the new reason
 // if the reason already exists, the frequency will be increased as well as the last used date
 // the newReason will always be saved at the top of the list
-func (store *FrecencyStore) Upsert(newEntry interface{}) error {
+func (store *FrecencyStore) Upsert(newEntry any) error {
 	reas := Entry{Entry: newEntry, Frequency: 1, LastUsed: time.Now()}
 	store.OldestDate = reas.LastUsed
 	updated := false
@@ -180,11 +167,6 @@ func (store *FrecencyStore) save() error {
 	sort.SliceStable(store.Entries, func(i int, j int) bool {
 		return store.Entries[i].FrecencySortingScore > store.Entries[j].FrecencySortingScore
 	})
-
-	// // We limit the maximum number of cached entries
-	// if len(store.Entries) > MaxRecords {
-	// 	store.Entries = store.Entries[0 : len(store.Entries)-1]
-	// }
 
 	file, err := os.OpenFile(store.path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
