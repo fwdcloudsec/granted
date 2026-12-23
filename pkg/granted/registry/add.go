@@ -128,8 +128,7 @@ var AddCommand = cli.Command{
 			options := []string{DUPLICATE, ABORT}
 
 			var selected string
-			err = prompt.Form(huh.NewSelect[string]().
-				Title("Please select which option would you like to choose to resolve: ").
+			err = prompt.Select("Please select which option would you like to choose to resolve: ", huh.NewSelect[string]().
 				Options(huh.NewOptions(options...)...).
 				Value(&selected)).Run()
 			if err != nil {

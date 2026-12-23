@@ -48,8 +48,7 @@ var SetConfigCommand = cli.Command{
 
 		var selectedFieldName = c.String("setting")
 		if selectedFieldName == "" {
-			err = prompt.Form(huh.NewSelect[string]().
-				Title("Select the configuration to change").
+			err = prompt.Select("Select the configuration to change", huh.NewSelect[string]().
 				Options(huh.NewOptions(fields...)...).
 				Value(&selectedFieldName)).Run()
 			if err != nil {

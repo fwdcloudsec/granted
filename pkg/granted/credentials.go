@@ -152,8 +152,7 @@ var ImportCredentialsCommand = cli.Command{
 
 		if profileName == "" {
 			// Not all profiles are valid for importing, so ensure this profile is suitable, and inform the user if it is not + the reason
-			err := prompt.Form(huh.NewSelect[string]().
-				Title("Profile Name:").
+			err := prompt.Select("Profile Name:", huh.NewSelect[string]().
 				Options(huh.NewOptions(profiles.ProfileNames...)...).
 				Validate(func(selected string) error {
 					return validateProfileForImport(c.Context, profiles, selected, c.Bool("overwrite"))
@@ -280,8 +279,7 @@ var UpdateCredentialsCommand = cli.Command{
 				fmt.Println("No credentials in secure storage")
 				return nil
 			}
-			err = prompt.Form(huh.NewSelect[string]().
-				Title("Profile Name:").
+			err = prompt.Select("Profile Name:", huh.NewSelect[string]().
 				Options(huh.NewOptions(profileNames...)...).
 				Value(&profileName)).Run()
 			if err != nil {
@@ -365,8 +363,7 @@ var RemoveCredentialsCommand = cli.Command{
 				return nil
 			}
 			if profileName == "" {
-				err = prompt.Form(huh.NewSelect[string]().
-					Title("Profile Name:").
+				err = prompt.Select("Profile Name:", huh.NewSelect[string]().
 					Options(huh.NewOptions(secureProfileKeys...)...).
 					Value(&profileName)).Run()
 				if err != nil {
@@ -442,8 +439,7 @@ var ExportCredentialsCommand = cli.Command{
 			}
 
 			if profileName == "" {
-				err = prompt.Form(huh.NewSelect[string]().
-					Title("Profile Name:").
+				err = prompt.Select("Profile Name:", huh.NewSelect[string]().
 					Options(huh.NewOptions(secureProfileKeys...)...).
 					Value(&profileName)).Run()
 				if err != nil {
@@ -547,8 +543,7 @@ var RotateCredentialsCommand = cli.Command{
 				fmt.Println("No credentials in secure storage")
 				return nil
 			}
-			err = prompt.Form(huh.NewSelect[string]().
-				Title("Profile Name:").
+			err = prompt.Select("Profile Name:", huh.NewSelect[string]().
 				Options(huh.NewOptions(profileNames...)...).
 				Value(&profileName)).Run()
 			if err != nil {

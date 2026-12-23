@@ -34,8 +34,7 @@ var SetProfileOrderingCommand = cli.Command{
 		}
 		var selection string
 		clio.NewLine()
-		err = prompt.Form(huh.NewSelect[string]().
-			Title("Select filter type").
+		err = prompt.Select("Select filter type", huh.NewSelect[string]().
 			Options(huh.NewOptions("Frecency", "Alphabetical")...).
 			Value(&selection)).Run()
 		if err != nil {

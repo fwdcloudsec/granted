@@ -51,8 +51,7 @@ func HandleManualBrowserSelection() (string, error) {
 	browsers := []string{"Chrome", "Brave", "Edge", "Vivaldi", "Firefox", "Waterfox", "Chromium", "Safari", "Stdout", "FirefoxStdout", "Firefox Developer Edition", "Firefox Nightly", "Arc", "Zen", "Custom"}
 	var selection string
 	clio.NewLine()
-	err := prompt.Form(huh.NewSelect[string]().
-		Title("Select one of the browsers from the list").
+	err := prompt.Select("Select one of the browsers from the list", huh.NewSelect[string]().
 		Options(huh.NewOptions(browsers...)...).
 		Value(&selection)).Run()
 	if err != nil {
@@ -350,8 +349,7 @@ func RunFirefoxExtensionPrompts(browserPath string, browserName string) error {
 
 	var out string
 	clio.NewLine()
-	err := prompt.Form(huh.NewSelect[string]().
-		Title(label).
+	err := prompt.Select(label, huh.NewSelect[string]().
 		Options(huh.NewOptions("Yes", "Already installed", "No")...).
 		Value(&out)).Run()
 	if err != nil {

@@ -226,8 +226,7 @@ var ClearSSOTokensCommand = cli.Command{
 			sort.Slice(tokens, func(i, j int) bool { return tokens[i].Key < tokens[j].Key })
 
 			clio.NewLine()
-			err = prompt.Form(huh.NewSelect[string]().
-				Title("Select a token to remove from keyring").
+			err = prompt.Select("Select a token to remove from keyring", huh.NewSelect[string]().
 				Options(tokens...).
 				Value(&selection)).Run()
 			if err != nil {

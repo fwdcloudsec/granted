@@ -431,19 +431,29 @@ func AssumeCommand(c *cli.Context) error {
 			clio.Success("Exported credentials to .env file successfully")
 		}
 
-		if assumeFlags.Bool("export") || cfg.ExportCredsToAWS {
-			err = cfaws.ExportCredsToProfile(profile.Name, creds)
+		exportAsProfileName := strings.TrimSpace(assumeFlags.String("export-as"))
+		if assumeFlags.Bool("export") || cfg.ExportCredsToAWS || exportAsProfileName != "" {
+			exportProfileName := profile.Name
+			applyExportSuffix := true
+			if exportAsProfileName != "" {
+				exportProfileName = exportAsProfileName
+				applyExportSuffix = false
+			}
+
+			err = cfaws.ExportCredsToProfile(exportProfileName, creds, applyExportSuffix)
 			if err != nil {
 				return err
 			}
-			var profileName string
-			if cfg.ExportCredentialSuffix == nil {
-				profileName = profile.Name
-				clio.Warn("No credential suffix found. This can cause issues with using exported credentials if conflicting profiles exist. Run `granted settings export-suffix set` to set one. Set to empty string to supress this warning")
-			} else if *cfg.ExportCredentialSuffix != "" {
-				profileName = profile.Name + "-" + *cfg.ExportCredentialSuffix
-			} else {
-				profileName = profile.Name
+			profileName := exportProfileName
+			if applyExportSuffix {
+				if cfg.ExportCredentialSuffix == nil {
+					profileName = profile.Name
+					clio.Warn("No credential suffix found. This can cause issues with using exported credentials if conflicting profiles exist. Run `granted settings export-suffix set` to set one. Set to empty string to supress this warning")
+				} else if *cfg.ExportCredentialSuffix != "" {
+					profileName = profile.Name + "-" + *cfg.ExportCredentialSuffix
+				} else {
+					profileName = profile.Name
+				}
 			}
 
 			credentialsFilePath := cfaws.GetAWSCredentialsPath()
@@ -626,13 +636,12 @@ func QueryProfiles(profiles *cfaws.Profiles) (*cfaws.Profile, error) {
 
 	var selected *cfaws.Profile
 	in := huh.NewSelect[*cfaws.Profile]().
-		Title("Please select the profile you would like to assume:").
 		Options(options...).
 		Value(&selected).
 		Description(header)
 
 	clio.NewLine()
-	err = prompt.Form(in).Run()
+	err = prompt.Select("Please select the profile you would like to assume:", in).Run()
 	if err != nil {
 		return nil, err
 	}

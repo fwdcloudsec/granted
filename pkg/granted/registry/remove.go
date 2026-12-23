@@ -32,8 +32,7 @@ var RemoveCommand = cli.Command{
 		}
 
 		var selectedRegistry grantedConfig.Registry
-		err = prompt.Form(huh.NewSelect[grantedConfig.Registry]().
-			Title("Please select the git repository you would like to unsubscribe:").
+		err = prompt.Select("Please select the git repository you would like to unsubscribe:", huh.NewSelect[grantedConfig.Registry]().
 			Options(options...).
 			Value(&selectedRegistry)).Run()
 		if err != nil {
