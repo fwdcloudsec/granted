@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"io"
+	"os"
 	"strings"
 	"testing"
 
@@ -46,4 +47,22 @@ func TestSelect(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// A config that can't be read must not stop a prompt.
+func TestSelectWithBrokenConfig(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", "")
+	require.NoError(t, config.SetupConfigFolder())
+	path, err := config.GrantedConfigFilePath()
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, []byte("not valid toml"), 0600))
+
+	var got string
+	form := Select("Pick a profile", huh.NewSelect[string]().
+		Options(huh.NewOptions("acme-dev", "jumpbox")...).
+		Value(&got))
+
+	require.NoError(t, form.WithInput(strings.NewReader("jump\r")).WithOutput(io.Discard).Run())
+	assert.Equal(t, "jumpbox", got)
 }

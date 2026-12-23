@@ -6,6 +6,7 @@ import (
 
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/common-fate/clio"
 	"github.com/fwdcloudsec/granted/pkg/config"
 )
 
@@ -22,44 +23,44 @@ var NonEmpty = func(s string) error {
 // Form wraps a single huh field in granted's theme. Output goes to stderr:
 // stdout carries the GrantedAssume line the shell evals.
 func Form(field huh.Field) *huh.Form {
-	return themed(huh.NewGroup(field), lipgloss.Height(field.View()))
-}
-
-// Select is Form for a menu. Every menu should use it, so that they all behave
-// the same: typing filters the options, unless VimMode is set in the config.
-//
-// title is a parameter because huh draws the filter in place of the field's own
-// title. When the menu opens filtering, the title goes on the group above it.
-func Select[T comparable](title string, field *huh.Select[T]) *huh.Form {
-	if vimMode() {
-		return Form(field.Title(title))
-	}
-
-	// shown only once filtering has stopped, e.g. after a validation error
-	field = field.Title("Press / to filter").Filtering(true)
-	height := lipgloss.Height(title) + lipgloss.Height(field.View())
-
-	// the menu is already filtering, so don't offer '/' as a way to start
-	keys := huh.NewDefaultKeyMap()
-	keys.Select.Filter.SetEnabled(false)
-	return themed(huh.NewGroup(field).Title(title), height).WithKeyMap(keys)
-}
-
-func themed(group *huh.Group, height int) *huh.Form {
-	form := huh.NewForm(group).
+	form := huh.NewForm(huh.NewGroup(field)).
 		WithOutput(os.Stderr).
 		WithTheme(theme{})
 
 	// WithHeight pads a form out to the given height, so only tall fields get it
-	if height > maxFormHeight {
+	if lipgloss.Height(field.View()) > maxFormHeight {
 		form = form.WithHeight(maxFormHeight)
 	}
 	return form
 }
 
-// vimMode reports the VimMode setting. A config that can't be read must not stop
-// a prompt, so that counts as unset.
-func vimMode() bool {
+// Select is Form for a menu. Every menu should use it, so that they all behave
+// the same: typing filters the options, unless VimMode is set in the config.
+func Select[T comparable](title string, field *huh.Select[T]) *huh.Form {
 	cfg, err := config.Load()
-	return err == nil && cfg.VimMode
+	if err != nil {
+		clio.Warnf("failed to load granted config, using default menu settings: %s", err)
+	}
+	if cfg != nil && cfg.VimMode {
+		return Form(field.Title(title))
+	}
+
+	// huh draws the filter in place of the field's own title, so the real title
+	// goes on the group. The field's title only shows once filtering has stopped,
+	// e.g. after a validation error.
+	field = field.Title("Press / to filter").Filtering(true)
+
+	// the menu is already filtering, so don't offer '/' as a way to start
+	keys := huh.NewDefaultKeyMap()
+	keys.Select.Filter.SetEnabled(false)
+
+	form := huh.NewForm(huh.NewGroup(field).Title(title)).
+		WithOutput(os.Stderr).
+		WithTheme(theme{}).
+		WithKeyMap(keys)
+
+	if lipgloss.Height(title)+lipgloss.Height(field.View()) > maxFormHeight {
+		form = form.WithHeight(maxFormHeight)
+	}
+	return form
 }
