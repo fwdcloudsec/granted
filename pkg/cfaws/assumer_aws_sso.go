@@ -156,7 +156,7 @@ func (c *Profile) SSOLogin(ctx context.Context, configOpts ConfigOpts) (aws.Cred
 	if !configOpts.DisableCache {
 		cachedToken = secureSSOTokenStorage.GetValidSSOToken(ctx, ssoTokenKey)
 		// check if profile has a valid plaintext sso access token
-		plainTextToken = GetValidSSOTokenFromPlaintextCache(rootProfile.SSOStartURL())
+		plainTextToken = GetValidSSOTokenFromPlaintextCache(rootProfile.SSOStartURL(), c.AWSConfig.SSOSessionName)
 		// store token to storage to avoid multiple logins
 		if plainTextToken != nil {
 			secureSSOTokenStorage.StoreSSOToken(ssoTokenKey, *plainTextToken)

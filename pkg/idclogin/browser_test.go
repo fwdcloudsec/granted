@@ -1,6 +1,7 @@
 package idclogin
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/fwdcloudsec/granted/pkg/browser"
@@ -12,7 +13,7 @@ func TestLauncherForPath(t *testing.T) {
 	const url = "https://example.awsapps.com/start/#/device?user_code=ABCD-EFGH"
 
 	// 'open' on macOS, 'xdg-open' on Linux.
-	open := browser.OpenCommand()
+	open := browser.OpenCommand(runtime.GOOS)
 
 	tests := []struct {
 		name    string

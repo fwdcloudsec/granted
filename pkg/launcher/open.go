@@ -8,7 +8,7 @@ import "github.com/fwdcloudsec/granted/pkg/browser"
 type Open struct{}
 
 func (l Open) LaunchCommand(url string, profile string) ([]string, error) {
-	cmd := browser.OpenCommand()
+	cmd := browser.OpenCommand(goos)
 	return []string{cmd, url}, nil
 }
 
