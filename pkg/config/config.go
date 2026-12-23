@@ -99,6 +99,10 @@ type Config struct {
 	// Do not set this to 'true' on headless systems.
 	UseAuthorizationCode bool `toml:",omitempty"`
 
+	// VimMode, if 'true', opens selection menus in navigation mode: j and k move
+	// and '/' starts a filter. By default, typing filters the menu.
+	VimMode bool `toml:",omitempty"`
+
 	SSO map[string]AWSSSOConfiguration `toml:",omitempty"`
 }
 
