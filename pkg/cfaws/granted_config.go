@@ -113,10 +113,11 @@ func IsValidGrantedProfile(profile *Profile) error {
 	return nil
 }
 
-// check if the config section has any keys prefixed with "granted_sso_"
-func hasGrantedSSOPrefix(rawConfig *ini.Section) bool {
-	for _, v := range rawConfig.KeyStrings() {
-		if strings.HasPrefix(v, "granted_sso_") {
+// check if the config section has one of the keys that describe a Granted SSO profile.
+// Other "granted_sso_" keys, like 'granted_sso_browser_profile', can be set on any profile.
+func hasGrantedSSOKey(rawConfig *ini.Section) bool {
+	for _, k := range []string{"granted_sso_account_id", "granted_sso_role_name", "granted_sso_region", "granted_sso_start_url"} {
+		if rawConfig.HasKey(k) {
 			return true
 		}
 	}
