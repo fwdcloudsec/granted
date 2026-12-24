@@ -5,9 +5,9 @@ package awsmerge
 import (
 	"bytes"
 	"fmt"
-	"html/template"
 	"regexp"
 	"strings"
+	"text/template"
 
 	"github.com/common-fate/clio"
 	"github.com/fwdcloudsec/granted/pkg/cfaws"

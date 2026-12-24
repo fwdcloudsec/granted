@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fwdcloudsec/granted/pkg/config"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/ini.v1"
 )
 
@@ -329,4 +331,31 @@ key1    = value2
 			assert.Equal(t, want, got)
 		})
 	}
+}
+
+func TestMerger_WithRegistry_VariablesAreNotEscaped(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	require.NoError(t, config.SetupConfigFolder())
+
+	cfg := config.NewDefaultConfig()
+	cfg.ProfileRegistry.RequiredKeys = map[string]string{"SESSION_NAME": "jane+aws@example.com"}
+	cfg.ProfileRegistry.Variables = map[string]string{"QUERY": "a=1&b='2'"}
+	require.NoError(t, cfg.Save())
+
+	src, err := ini.Load([]byte(`
+[profile new]
+role_session_name = {{ .Required.SESSION_NAME }}
+query             = {{ .Variables.QUERY }}
+`))
+	require.NoError(t, err)
+
+	got, err := WithRegistry(src, ini.Empty(), RegistryOpts{Name: "test"})
+	require.NoError(t, err)
+
+	section := got.Section("profile new")
+	assert.Equal(t, "jane+aws@example.com", section.Key("role_session_name").String())
+	assert.Equal(t, "a=1&b='2'", section.Key("query").String())
 }
