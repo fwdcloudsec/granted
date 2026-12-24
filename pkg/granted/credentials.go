@@ -392,7 +392,7 @@ If you have already used 'granted credentials export-plaintext <profile name>' t
 
 		for _, profileName := range profileNames {
 			fmt.Printf("Removing %s credentials from secure storage\n", profileName)
-			err = secureIAMCredentialStorage.SecureStorage.Clear(profileName)
+			err = secureIAMCredentialStorage.ClearCredentials(profileName)
 			if err != nil {
 				return err
 			}
