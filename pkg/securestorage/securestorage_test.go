@@ -2,29 +2,25 @@ package securestorage
 
 import (
 	"fmt"
-	"sync"
+	"os"
+	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/99designs/keyring"
+	"github.com/fwdcloudsec/granted/pkg/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// captureWarnings replaces warnf for the duration of the test, resets the
-// one-time warning guard, and returns a pointer to the captured messages.
-func captureWarnings(t *testing.T) *[]string {
-	t.Helper()
+// capturingFileKeyringPasswordFunc returns a fresh password func and a
+// pointer to the warnings it emits.
+func capturingFileKeyringPasswordFunc() (keyring.PromptFunc, *[]string) {
 	var warnings []string
-	oldWarnf := warnf
-	warnf = func(template string, args ...any) {
+	fn := newFileKeyringPasswordFunc(func(template string, args ...any) {
 		warnings = append(warnings, fmt.Sprintf(template, args...))
-	}
-	fileKeyringPasswordWarning = sync.Once{}
-	t.Cleanup(func() {
-		warnf = oldWarnf
-		fileKeyringPasswordWarning = sync.Once{}
 	})
-	return &warnings
+	return fn, &warnings
 }
 
 func TestFileKeyringPassword(t *testing.T) {
@@ -38,11 +34,11 @@ func TestFileKeyringPassword(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			warnings := captureWarnings(t)
+			passwordFunc, warnings := capturingFileKeyringPasswordFunc()
 			t.Setenv(fileKeyringPasswordEnvVar, tt.password)
 
 			for i := 0; i < 3; i++ {
-				got, err := fileKeyringPassword("Enter passphrase")
+				got, err := passwordFunc("Enter passphrase")
 				require.NoError(t, err)
 				assert.Equal(t, tt.password, got)
 			}
@@ -58,13 +54,13 @@ func TestFileKeyringPassword(t *testing.T) {
 // TestFileKeyringPasswordWithFileBackend checks the warning is emitted when
 // the keyring library actually uses the file backend.
 func TestFileKeyringPasswordWithFileBackend(t *testing.T) {
-	warnings := captureWarnings(t)
+	passwordFunc, warnings := capturingFileKeyringPasswordFunc()
 	t.Setenv(fileKeyringPasswordEnvVar, "")
 
 	ring, err := keyring.Open(keyring.Config{
 		AllowedBackends:  []keyring.BackendType{keyring.FileBackend},
 		FileDir:          t.TempDir(),
-		FilePasswordFunc: fileKeyringPassword,
+		FilePasswordFunc: passwordFunc,
 	})
 	require.NoError(t, err)
 	assert.Empty(t, *warnings, "opening the keyring should not warn")
@@ -75,4 +71,60 @@ func TestFileKeyringPasswordWithFileBackend(t *testing.T) {
 	assert.Equal(t, []byte("value"), item.Data)
 
 	assert.Len(t, *warnings, 1)
+}
+
+// storageOperationsChildEnvVar marks the child process started by
+// TestFileKeyringPasswordWarnsOncePerProcess.
+const storageOperationsChildEnvVar = "GRANTED_TEST_FILE_KEYRING_CHILD"
+
+// TestFileKeyringPasswordWarnsOncePerProcess checks that SecureStorage, which
+// reopens the keyring for every operation, still warns only once. The guard
+// lives for the whole process and cannot be reset, so the operations run in a
+// child process: any other test that had already used the file backend would
+// otherwise have spent it.
+func TestFileKeyringPasswordWarnsOncePerProcess(t *testing.T) {
+	if os.Getenv(storageOperationsChildEnvVar) == "1" {
+		runFileKeyringStorageOperations(t)
+		return
+	}
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv(fileKeyringPasswordEnvVar, "")
+	t.Setenv(storageOperationsChildEnvVar, "1")
+
+	require.NoError(t, config.SetupConfigFolder())
+	backend := string(keyring.FileBackend)
+	cfg := config.Config{Keyring: &config.KeyringConfig{Backend: &backend}}
+	require.NoError(t, cfg.Save())
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestFileKeyringPasswordWarnsOncePerProcess$")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "child process output:\n%s", out)
+
+	assert.Equal(t, 1, strings.Count(string(out), "without a password"), "child process output:\n%s", out)
+}
+
+// runFileKeyringStorageOperations runs in the child process. It uses two
+// SecureStorage values and several kinds of operation, each of which opens
+// the keyring again.
+func runFileKeyringStorageOperations(t *testing.T) {
+	for _, suffix := range []string{"first", "second"} {
+		storage := SecureStorage{StorageSuffix: suffix}
+		require.NoError(t, storage.Store("key", "value"))
+
+		var got string
+		require.NoError(t, storage.Retrieve("key", &got))
+		assert.Equal(t, "value", got)
+
+		found, err := storage.HasKey("key")
+		require.NoError(t, err)
+		assert.True(t, found)
+
+		items, err := storage.List()
+		require.NoError(t, err)
+		assert.Len(t, items, 1)
+	}
 }
